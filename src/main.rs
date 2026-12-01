@@ -17,6 +17,7 @@ use std::{
 };
 use zeroize::Zeroizing;
 
+mod instance;
 #[cfg(target_os = "linux")]
 mod linux_host;
 #[cfg(windows)]
@@ -56,17 +57,21 @@ fn run() -> Result<()> {
                     _ => return Err("unknown serve option; see --help".into()),
                 }
             }
-            serve(address.parse()?, camera, &device)
+            let address = address.parse()?;
+            instance::run(|| serve(address, camera, &device))
         }
         ["send-test", options @ ..] => {
             let options = TestOptions::parse(options)?;
             send_test(options)
         }
-        ["test-pattern", options @ ..] => test_pattern(TestOptions::parse(options)?),
+        ["test-pattern", options @ ..] => {
+            let options = TestOptions::parse(options)?;
+            instance::run(|| test_pattern(options))
+        }
         #[cfg(windows)]
-        ["install-source"] => windows_host::install(),
+        ["install-source"] => instance::run(windows_host::install),
         #[cfg(windows)]
-        ["uninstall-source"] => windows_host::uninstall(),
+        ["uninstall-source"] => instance::run(windows_host::uninstall),
         [] | ["--help" | "-h"] => {
             let device_option = if cfg!(target_os = "linux") {
                 " [--device /dev/video10]"
