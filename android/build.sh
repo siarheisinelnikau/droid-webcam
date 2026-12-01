@@ -17,14 +17,20 @@ if [[ ! -f "$platform" || ! -x "$tools/apksigner" ]]; then
 fi
 if [[ -n "${JAVA_HOME:-}" ]]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 
-mkdir -p build/classes build/dex
-javac --release 8 -Xlint:-options -classpath "$platform" -d build/classes src/com/droidwebcam/*.java
-jar cf build/classes.jar -C build/classes .
-"$tools/d8" --min-api 29 --lib "$platform" --output build/dex build/classes.jar
-"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -o build/resources.apk
-cp build/resources.apk build/unsigned.apk
-(cd build/dex && zip -q ../unsigned.apk classes.dex)
-"$tools/zipalign" -f 4 build/unsigned.apk build/aligned.apk
+mkdir -p build
+work="$(mktemp -d "$PWD/build/work.XXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/classes" "$work/dex" "$work/generated"
+"$tools/aapt2" compile --dir res -o "$work/resources.zip"
+"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml --java "$work/generated" \
+    -o "$work/resources.apk" "$work/resources.zip"
+javac --release 8 -Xlint:-options -classpath "$platform" -d "$work/classes" \
+    "$work/generated/com/droidwebcam/R.java" src/com/droidwebcam/*.java
+jar cf "$work/classes.jar" -C "$work/classes" .
+"$tools/d8" --min-api 29 --lib "$platform" --output "$work/dex" "$work/classes.jar"
+cp "$work/resources.apk" "$work/unsigned.apk"
+(cd "$work/dex" && zip -q ../unsigned.apk classes.dex)
+"$tools/zipalign" -f 4 "$work/unsigned.apk" build/aligned.apk
 if [[ "$mode" == unsigned ]]; then
     printf '%s\n' "Built unsigned $PWD/build/aligned.apk"
     exit 0
