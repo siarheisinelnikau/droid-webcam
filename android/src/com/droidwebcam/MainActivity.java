@@ -1,11 +1,14 @@
 package com.droidwebcam;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.hardware.camera2.CameraManager;
 import android.os.Bundle;
 import android.util.Size;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -23,6 +26,7 @@ public final class MainActivity extends Activity {
     private LaunchSplash splash;
     private StreamSession current;
     private boolean destroyed;
+    private boolean skippingSplashGesture;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,13 +36,6 @@ public final class MainActivity extends Activity {
         FrameLayout surface = new FrameLayout(this);
         surface.addView(screen.root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        boolean visibleLaunch = firstActivityInProcess || state == null;
-        firstActivityInProcess = false;
-        if (visibleLaunch && LaunchSplash.enabled(this)) {
-            splash = new LaunchSplash(this, surface, screen.root);
-        }
-        setContentView(surface);
-        screen.root.requestFocus();
         AndroidUpdates updates = new AndroidUpdates(this, screen.updates);
         screen.updates.setOnClickListener(view -> updates.show());
         screen.setItems(screen.quality, Arrays.asList("Economy", "Balanced", "High"));
@@ -51,6 +48,14 @@ public final class MainActivity extends Activity {
         });
         loadCameras(false);
         updates.startupCheck();
+
+        boolean visibleLaunch = firstActivityInProcess || state == null;
+        firstActivityInProcess = false;
+        if (visibleLaunch && LaunchSplash.enabled(this) && ValueAnimator.areAnimatorsEnabled()) {
+            splash = new LaunchSplash(this, surface, screen.root, () -> splash = null);
+        }
+        setContentView(surface);
+        if (splash == null) screen.root.requestFocus();
     }
 
     private void loadCameras(boolean permissionJustGranted) {
@@ -80,10 +85,6 @@ public final class MainActivity extends Activity {
                         ? "Review the capture settings, then tap Start camera."
                         : "Start the desktop host to get an invitation.");
             }
-        }
-        if (splash != null) {
-            splash.cameraSetupFinished();
-            splash = null;
         }
     }
 
@@ -187,13 +188,53 @@ public final class MainActivity extends Activity {
         screen.render(phase, detail);
     }
 
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (splash != null && event.getAction() == KeyEvent.ACTION_DOWN) {
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_ESCAPE:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_SPACE:
+                    splash.dismiss();
+                    return true;
+                case KeyEvent.KEYCODE_TAB:
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    splash.dismiss();
+                    break;
+                default:
+                    break;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            skippingSplashGesture = splash != null;
+            if (skippingSplashGesture) splash.dismiss();
+        }
+        if (skippingSplashGesture) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                skippingSplashGesture = false;
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override protected void onStop() {
+        if (splash != null) splash.dismiss();
         stopSession();
         super.onStop();
     }
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (splash != null) splash.dismiss();
         super.onDestroy();
     }
 }

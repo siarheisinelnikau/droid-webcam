@@ -9,7 +9,7 @@ run-name: Release ${{ inputs.tag || github.ref_name }}
       tag:
         description: Release tag matching the package version
         required: true
-        default: v0.3.0
+        default: v0.3.1
         type: string
       publish:
         description: Publish a new version after build and signing checks
@@ -49,7 +49,7 @@ jobs:
           import os, pathlib, re, subprocess, tomllib, xml.etree.ElementTree as ET
           tag = os.environ['REQUESTED_TAG']
           if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?', tag):
-              raise SystemExit('Use a release tag such as v0.3.0')
+              raise SystemExit('Use a release tag such as v0.3.1')
           version = tomllib.loads(pathlib.Path('Cargo.toml').read_text())['package']['version']
           source_version = tomllib.loads(pathlib.Path('camera-source/Cargo.toml').read_text())['package']['version']
           android_version = ET.parse('android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')

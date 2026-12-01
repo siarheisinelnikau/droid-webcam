@@ -134,6 +134,8 @@ final class WebcamScreen {
             add(body, capture, 12);
         }
         content = column();
+        int margin = dp(16);
+        content.setPadding(margin, margin, margin, margin);
         content.addView(header);
         add(content, body, 14);
         root = new ScrollView(activity);
@@ -143,7 +145,6 @@ final class WebcamScreen {
         root.setFocusableInTouchMode(true);
         root.addView(content);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            int margin = dp(16);
             content.setPadding(margin + insets.getSystemWindowInsetLeft(),
                     margin + insets.getSystemWindowInsetTop(),
                     margin + insets.getSystemWindowInsetRight(),

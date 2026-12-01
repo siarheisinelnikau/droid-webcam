@@ -1,25 +1,31 @@
 package com.droidwebcam;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
-import android.view.Gravity;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 final class LaunchSplash {
+    private static final long DURATION_MS = 1320;
     private static final String VISIBLE_LAUNCH = "show_on_launch";
     private final FrameLayout parent;
-    private final LinearLayout cover;
+    private final SplashScene cover;
     private final View screen;
-    private boolean drewFirstFrame;
-    private boolean camerasReady;
+    private final int screenAccessibility;
+    private final Runnable onDismiss;
+    private final ViewTreeObserver.OnPreDrawListener firstFrame = this::firstFrame;
+    private final Choreographer choreographer = Choreographer.getInstance();
+    private final Choreographer.FrameCallback nextFrame = this::animate;
+    private long startedAt;
+    private float duration;
+    private boolean dismissed;
 
     static boolean enabled(Context context) {
         return preferences(context).getBoolean(VISIBLE_LAUNCH, true);
@@ -33,54 +39,55 @@ final class LaunchSplash {
         return context.getSharedPreferences("appearance", Context.MODE_PRIVATE);
     }
 
-    LaunchSplash(Activity activity, FrameLayout parent, View screen) {
+    LaunchSplash(Activity activity, FrameLayout parent, View screen, Runnable onDismiss) {
         this.parent = parent;
         this.screen = screen;
-        float density = activity.getResources().getDisplayMetrics().density;
-        cover = new LinearLayout(activity);
-        cover.setTag("launch-splash");
-        cover.setOrientation(LinearLayout.VERTICAL);
-        cover.setGravity(Gravity.CENTER);
-        cover.setBackgroundColor(activity.getColor(R.color.background));
-        ImageView mark = new ImageView(activity);
-        mark.setImageResource(R.drawable.brand_mark);
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cover.addView(mark, new LinearLayout.LayoutParams(
-                Math.round(120 * density), Math.round(68 * density)));
-        TextView title = new TextView(activity);
-        title.setText(R.string.app_name);
-        title.setTextSize(26);
-        title.setTextColor(activity.getColor(R.color.text));
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        cover.addView(title, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        screen.setVisibility(View.INVISIBLE);
+        this.onDismiss = onDismiss;
+        screenAccessibility = screen.getImportantForAccessibility();
+        screen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        cover = new SplashScene(activity);
+        cover.setContentDescription(activity.getString(R.string.skip_startup_animation));
+        cover.setOnClickListener(view -> dismiss());
+        cover.setFocusableInTouchMode(true);
         parent.addView(cover, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        cover.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                cover.getViewTreeObserver().removeOnPreDrawListener(this);
-                // Allow the real first frame to draw. No delay is added to camera setup.
-                cover.post(() -> {
-                    drewFirstFrame = true;
-                    dismissWhenReady();
-                });
-                return true;
-            }
-        });
+        cover.getViewTreeObserver().addOnPreDrawListener(firstFrame);
+        cover.requestFocus();
     }
 
-    void cameraSetupFinished() {
-        camerasReady = true;
-        dismissWhenReady();
-    }
-
-    private void dismissWhenReady() {
-        if (drewFirstFrame && camerasReady) {
-            parent.removeView(cover);
-            screen.setVisibility(View.VISIBLE);
-            screen.requestFocus();
+    private boolean firstFrame() {
+        if (cover.getWidth() == 0 || cover.getHeight() == 0) return true;
+        cover.getViewTreeObserver().removeOnPreDrawListener(firstFrame);
+        float scale = Build.VERSION.SDK_INT >= 33 ? ValueAnimator.getDurationScale() : 1f;
+        if (scale <= 0f || !ValueAnimator.areAnimatorsEnabled()) {
+            cover.post(this::dismiss);
+            return true;
         }
+        duration = DURATION_MS * scale;
+        startedAt = SystemClock.uptimeMillis();
+        choreographer.postFrameCallback(nextFrame);
+        return true;
+    }
+
+    private void animate(long frameTimeNanos) {
+        if (dismissed) return;
+        float progress = (SystemClock.uptimeMillis() - startedAt) / duration;
+        if (progress >= 1f || !cover.isShown() || cover.getWindowVisibility() != View.VISIBLE) {
+            dismiss();
+            return;
+        }
+        cover.setProgress(progress);
+        choreographer.postFrameCallback(nextFrame);
+    }
+
+    void dismiss() {
+        if (dismissed) return;
+        dismissed = true;
+        cover.getViewTreeObserver().removeOnPreDrawListener(firstFrame);
+        choreographer.removeFrameCallback(nextFrame);
+        parent.removeView(cover);
+        screen.setImportantForAccessibility(screenAccessibility);
+        screen.requestFocus();
+        onDismiss.run();
     }
 }

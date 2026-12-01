@@ -21,7 +21,7 @@ The connection runs directly on the LAN with a single-use invitation and pinned 
 
 The [Release workflow](https://github.com/siarheisinelnikau/droid-webcam/actions/workflows/release.yml) builds Windows x64, Ubuntu x64, and Android downloads on GitHub-hosted runners. It runs Rust tests and the Java/Rust transport checks, generates SHA-256 checksums, and publishes a preview release after all jobs pass.
 
-Run it manually from **Actions → Release → Run workflow** with a tag matching the Rust and Android package version, such as `v0.3.0`. A manual run builds the selected workflow ref. Publishing runs create the tag after all build and signing checks succeed. Pushing a `v*` tag also starts a release build. Add matching notes under `docs/releases/<tag>.md` before starting. Existing published releases and tags pointing to a different commit are preserved.
+Run it manually from **Actions → Release → Run workflow** with a tag matching the Rust and Android package version, such as `v0.3.1`. A manual run builds the selected workflow ref. Publishing runs create the tag after all build and signing checks succeed. Pushing a `v*` tag also starts a release build. Add matching notes under `docs/releases/<tag>.md` before starting. Existing published releases and tags pointing to a different commit are preserved.
 
 Manual runs default to a build-and-sign verification. Leave **Publish a new version after build and signing checks** unchecked to download signed artifacts without changing releases; enable it to publish a prepared, new version. This works from any computer with repository Actions access: the runners provide the toolchains and release identity. A tag-push run still publishes automatically after its checks pass. Use `main` or an allowed `v*` tag for access to the `release` environment.
 
@@ -40,7 +40,7 @@ rustup target add x86_64-pc-windows-msvc
 .\build-windows.ps1
 ```
 
-The script embeds the COM media-source DLL in the versioned executable `dist/DroidWebcam-v0.3.0.exe`. Distribute that EXE. The explicit `install-source` command extracts the DLL to `%ProgramFiles%\Droid Webcam` and registers its class under `HKLM\SOFTWARE\Classes\CLSID`. Camera Frame Server loads this registered component. This follows the official virtual camera sample and custom media source guidance. [Microsoft sample](https://github.com/microsoft/Windows-Camera/tree/master/Samples/VirtualCamera), [Frame Server guide](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source).
+The script embeds the COM media-source DLL in the versioned executable `dist/DroidWebcam-v0.3.1.exe`. Distribute that EXE. The explicit `install-source` command extracts the DLL to `%ProgramFiles%\Droid Webcam` and registers its class under `HKLM\SOFTWARE\Classes\CLSID`. Camera Frame Server loads this registered component. This follows the official virtual camera sample and custom media source guidance. [Microsoft sample](https://github.com/microsoft/Windows-Camera/tree/master/Samples/VirtualCamera), [Frame Server guide](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source).
 
 ### Ubuntu
 
@@ -82,10 +82,10 @@ The script creates a local debug keystore and signs the APK. You can also transf
 ## Run
 
 1. Put the phone and computer on the same LAN. Find the computer’s IPv4 address with `ipconfig` on Windows or `ip -4 addr` on Ubuntu.
-2. On Windows, run `DroidWebcam-v0.3.0.exe install-source` once in elevated PowerShell. Then start the host from regular PowerShell in the EXE directory, substituting your LAN address.
+2. On Windows, run `DroidWebcam-v0.3.1.exe install-source` once in elevated PowerShell. Then start the host from regular PowerShell in the EXE directory, substituting your LAN address.
 
    ```powershell
-   .\DroidWebcam-v0.3.0.exe serve 192.168.1.42:47470 --camera
+   .\DroidWebcam-v0.3.1.exe serve 192.168.1.42:47470 --camera
    ```
 
    On Ubuntu, create the loopback device as described above and start the host as your regular user.
@@ -101,7 +101,7 @@ The script creates a local debug keystore and signs the APK. You can also transf
 
 The Windows source offers all nine output modes to applications, with 720p/30 as the default. An application can choose its own resolution and FPS. The source fits the phone image into that resolution with neutral borders when the aspect ratio differs. Choosing a higher output FPS repeats input frames when necessary. On Ubuntu, the V4L2 device uses the phone’s negotiated resolution and FPS for the session. Close camera clients before changing modes.
 
-To remove the Windows component, stop the host and run `DroidWebcam-v0.3.0.exe uninstall-source` from elevated PowerShell. If Frame Server retains the DLL, reboot and repeat the command. The virtual device uses current-user session lifetime and is removed when the host shuts it down. [MFCreateVirtualCamera](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera), [IMFVirtualCamera::Shutdown](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-imfvirtualcamera-shutdown).
+To remove the Windows component, stop the host and run `DroidWebcam-v0.3.1.exe uninstall-source` from elevated PowerShell. If Frame Server retains the DLL, reboot and repeat the command. The virtual device uses current-user session lifetime and is removed when the host shuts it down. [MFCreateVirtualCamera](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera), [IMFVirtualCamera::Shutdown](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-imfvirtualcamera-shutdown).
 
 When upgrading from the original build, remove the old Windows source first and install the new one. The host verifies that the installed DLL matches its embedded version before starting. Update the Android APK and host together to use the new controls.
 
@@ -111,7 +111,7 @@ The **Updates** section in Android **Settings** shows the installed version and 
 
 Startup checks are on by default and run in the background. Turn them off using **Check for updates on startup** on Android or `updates startup off` on the desktop. You can still check manually. Windows installs the new versioned EXE alongside the current one. Start the new EXE on your next launch and refresh the registered source if you use the virtual camera. Ubuntu replaces the current executable in its existing location.
 
-On Android, uncheck **Show splash screen on launch** in **Settings** to go straight to the pairing screen. Android still controls its system launch screen.
+On Android, tap the startup animation or press Enter or Escape to skip to pairing. Uncheck **Show splash screen on launch** in **Settings** to skip it on future launches. The app also follows Android’s animation setting. Android controls its system launch screen.
 
 ## Checks
 
@@ -138,7 +138,7 @@ droid-webcam send-test 300 --mode 1280x720@30 --quality 80
 After explicitly installing or creating the virtual device, use the synthetic source first.
 
 ```powershell
-.\DroidWebcam-v0.3.0.exe test-pattern --mode 1280x720@30
+.\DroidWebcam-v0.3.1.exe test-pattern --mode 1280x720@30
 ```
 
 ```sh
