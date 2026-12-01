@@ -9,7 +9,7 @@ run-name: Release ${{ inputs.tag || github.ref_name }}
       tag:
         description: Release tag matching the package version
         required: true
-        default: v0.2.0
+        default: v0.3.0
         type: string
       publish:
         description: Publish a new version after build and signing checks
@@ -49,7 +49,7 @@ jobs:
           import os, pathlib, re, subprocess, tomllib, xml.etree.ElementTree as ET
           tag = os.environ['REQUESTED_TAG']
           if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?', tag):
-              raise SystemExit('Use a release tag such as v0.2.0')
+              raise SystemExit('Use a release tag such as v0.3.0')
           version = tomllib.loads(pathlib.Path('Cargo.toml').read_text())['package']['version']
           source_version = tomllib.loads(pathlib.Path('camera-source/Cargo.toml').read_text())['package']['version']
           android_version = ET.parse('android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')
@@ -82,15 +82,23 @@ jobs:
       - name: Build native Windows host and embedded camera source
         shell: pwsh
         run: ./build-windows.ps1
+      - name: Test Windows host lifecycle
+        run: |
+          cargo test --locked --workspace
+          python tests/single-instance.py "dist/DroidWebcam-v$env:VERSION.exe"
       - name: Package Windows download
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release -Force | Out-Null
-          Compress-Archive -Path dist/DroidWebcam.exe,README.md,LICENSE -DestinationPath "release/DroidWebcam-$env:VERSION-windows-x86_64.zip"
+          $executable = "dist/DroidWebcam-v$env:VERSION.exe"
+          Copy-Item $executable release/
+          Compress-Archive -Path $executable,README.md,LICENSE -DestinationPath "release/DroidWebcam-$env:VERSION-windows-x86_64.zip"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-windows
-          path: release/*.zip
+          path: |
+            release/*.exe
+            release/*.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -122,14 +130,19 @@ jobs:
         run: ./build-ubuntu.sh
       - name: Check Android Java transport in every mode
         run: python3 android/tests/loopback.py dist/droid-webcam
+      - name: Test Ubuntu host lifecycle
+        run: python3 tests/single-instance.py dist/droid-webcam
       - name: Package Ubuntu download
         run: |
           mkdir -p release
+          cp dist/droid-webcam "release/droid-webcam-v$VERSION-linux-x86_64"
           tar -czf "release/DroidWebcam-$VERSION-ubuntu-x86_64.tar.gz" dist/droid-webcam scripts/ubuntu-camera.sh README.md LICENSE
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-ubuntu
-          path: release/*.tar.gz
+          path: |
+            release/*.tar.gz
+            release/droid-webcam-*-linux-x86_64
           if-no-files-found: error
           retention-days: 7
 

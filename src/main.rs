@@ -20,6 +20,7 @@ use zeroize::Zeroizing;
 mod instance;
 #[cfg(target_os = "linux")]
 mod linux_host;
+mod updates;
 #[cfg(windows)]
 mod windows_host;
 #[cfg(target_os = "linux")]
@@ -58,7 +59,10 @@ fn run() -> Result<()> {
                 }
             }
             let address = address.parse()?;
-            instance::run(|| serve(address, camera, &device))
+            instance::run(|| {
+                updates::startup_check();
+                serve(address, camera, &device)
+            })
         }
         ["send-test", options @ ..] => {
             let options = TestOptions::parse(options)?;
@@ -66,7 +70,16 @@ fn run() -> Result<()> {
         }
         ["test-pattern", options @ ..] => {
             let options = TestOptions::parse(options)?;
-            instance::run(|| test_pattern(options))
+            instance::run(|| {
+                updates::startup_check();
+                test_pattern(options)
+            })
+        }
+        ["updates", "install"] => instance::run(updates::install),
+        ["updates", options @ ..] => updates::run(options),
+        ["--version" | "-V"] => {
+            println!("Droid Webcam {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
         }
         #[cfg(windows)]
         ["install-source"] => instance::run(windows_host::install),
@@ -79,7 +92,7 @@ fn run() -> Result<()> {
                 ""
             };
             println!(
-                "Droid Webcam\n  serve <IPv4:port> [--camera]{device_option}\n  send-test [frame-count] [--mode 1280x720@30] [--quality 80]\n  test-pattern [--mode 1280x720@30]{device_option}"
+                "Droid Webcam\n  serve <IPv4:port> [--camera]{device_option}\n  send-test [frame-count] [--mode 1280x720@30] [--quality 80]\n  test-pattern [--mode 1280x720@30]{device_option}\n  updates   Check for updates and change startup settings\n  --version"
             );
             #[cfg(windows)]
             println!("  install-source\n  uninstall-source");

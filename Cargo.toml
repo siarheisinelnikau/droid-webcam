@@ -4,7 +4,7 @@ resolver = "3"
 
 [package]
 name = "droid-webcam"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 default-run = "droid-webcam"
@@ -17,8 +17,13 @@ droid-camera-source = { path = "camera-source" }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }
+serde = { version = "1", features = ["derive"] }
 subtle = "2"
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 zeroize = "1"
+
+[build-dependencies]
+embed-resource = "3"
 
 [profile.release]
 strip = "debuginfo"

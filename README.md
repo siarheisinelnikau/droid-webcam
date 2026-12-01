@@ -1,6 +1,6 @@
 # Droid Webcam
 
-Use an Android phone as a camera on **Windows 11 or Ubuntu** over your home Wi-Fi. The Rust host publishes video through Windows Media Foundation or an Ubuntu V4L2 loopback device. The Android app provides explicit **Start** and **Stop** controls and lets you choose the camera and capture settings before starting a session.
+Use an Android phone as a camera on **Windows 11 or Ubuntu** over your home Wi-Fi. The Rust host publishes video through Windows Media Foundation or an Ubuntu V4L2 loopback device. Choose the camera and capture settings before starting a session, then use **Start camera** and **Stop camera** on the Android pairing screen.
 
 - Front or rear camera. Phones with multiple camera IDs show each supported choice.
 - 640 × 480, 1280 × 720, or 1920 × 1080.
@@ -11,11 +11,17 @@ The default is **720p at 30 FPS with Balanced quality**, when supported by the p
 
 The connection runs directly on the LAN with a single-use invitation and pinned TLS 1.3. The desktop receiver and both camera backends are Rust. Android uses a small Java layer for Camera2, JPEG encoding, and platform TLS.
 
+## Android screenshots
+
+![Droid Webcam pairing screen with capture settings](docs/screenshots/android-pairing.png)
+
+![Droid Webcam Settings with splash and startup update controls](docs/screenshots/android-settings.png)
+
 ## GitHub releases
 
 The [Release workflow](https://github.com/siarheisinelnikau/droid-webcam/actions/workflows/release.yml) builds Windows x64, Ubuntu x64, and Android downloads on GitHub-hosted runners. It runs Rust tests and the Java/Rust transport checks, generates SHA-256 checksums, and publishes a preview release after all jobs pass.
 
-Run it manually from **Actions → Release → Run workflow** with a tag matching the Rust and Android package version, such as `v0.2.0`. A manual run builds the selected workflow ref; publishing runs create the tag after all build and signing checks succeed. Pushing a `v*` tag also starts a release build. Add matching notes under `docs/releases/<tag>.md` before starting. Existing published releases and tags pointing to a different commit are preserved.
+Run it manually from **Actions → Release → Run workflow** with a tag matching the Rust and Android package version, such as `v0.3.0`. A manual run builds the selected workflow ref. Publishing runs create the tag after all build and signing checks succeed. Pushing a `v*` tag also starts a release build. Add matching notes under `docs/releases/<tag>.md` before starting. Existing published releases and tags pointing to a different commit are preserved.
 
 Manual runs default to a build-and-sign verification. Leave **Publish a new version after build and signing checks** unchecked to download signed artifacts without changing releases; enable it to publish a prepared, new version. This works from any computer with repository Actions access: the runners provide the toolchains and release identity. A tag-push run still publishes automatically after its checks pass. Use `main` or an allowed `v*` tag for access to the `release` environment.
 
@@ -34,7 +40,7 @@ rustup target add x86_64-pc-windows-msvc
 .\build-windows.ps1
 ```
 
-The script embeds the COM media-source DLL in `dist/DroidWebcam.exe`. Distribute that EXE. The explicit `install-source` command extracts the DLL to `%ProgramFiles%\Droid Webcam` and registers its class under `HKLM\SOFTWARE\Classes\CLSID`. Camera Frame Server loads this registered component. This follows the official virtual camera sample and custom media source guidance. [Microsoft sample](https://github.com/microsoft/Windows-Camera/tree/master/Samples/VirtualCamera), [Frame Server guide](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source).
+The script embeds the COM media-source DLL in the versioned executable `dist/DroidWebcam-v0.3.0.exe`. Distribute that EXE. The explicit `install-source` command extracts the DLL to `%ProgramFiles%\Droid Webcam` and registers its class under `HKLM\SOFTWARE\Classes\CLSID`. Camera Frame Server loads this registered component. This follows the official virtual camera sample and custom media source guidance. [Microsoft sample](https://github.com/microsoft/Windows-Camera/tree/master/Samples/VirtualCamera), [Frame Server guide](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source).
 
 ### Ubuntu
 
@@ -76,10 +82,10 @@ The script creates a local debug keystore and signs the APK. You can also transf
 ## Run
 
 1. Put the phone and computer on the same LAN. Find the computer’s IPv4 address with `ipconfig` on Windows or `ip -4 addr` on Ubuntu.
-2. On Windows, run `DroidWebcam.exe install-source` once in elevated PowerShell. Then start the host from regular PowerShell in the EXE directory, substituting your LAN address.
+2. On Windows, run `DroidWebcam-v0.3.0.exe install-source` once in elevated PowerShell. Then start the host from regular PowerShell in the EXE directory, substituting your LAN address.
 
    ```powershell
-   .\DroidWebcam.exe serve 192.168.1.42:47470 --camera
+   .\DroidWebcam-v0.3.0.exe serve 192.168.1.42:47470 --camera
    ```
 
    On Ubuntu, create the loopback device as described above and start the host as your regular user.
@@ -89,15 +95,23 @@ The script creates a local debug keystore and signs the APK. You can also transf
    ```
 
    Allow inbound TCP port 47470 on your private network if the firewall blocks it. Windows camera privacy settings must allow your client application to access cameras.
-3. In Android, select a camera, resolution, target FPS, and image quality. Copy the complete invitation from the host using a method you trust and tap **Start** within three minutes. Treat the invitation as a password. The app verifies the host certificate and negotiates settings before opening the camera.
+3. In Android, select a camera, resolution, target FPS, and image quality. Copy the complete invitation from the host using a method you trust and tap **Start camera** within three minutes. Treat the invitation as a password. The app verifies the host certificate and negotiates settings before opening the camera.
 4. Select **Droid Webcam** in your camera application. On Windows, the name may include “Windows Virtual Camera”. In OBS, add a **Video Capture Device**. On Ubuntu, refresh the list after the phone starts streaming. Position the phone in landscape.
-5. Check the Android status line for the actual FPS. Tap **Stop**, leave the Android app, or press **Enter** on the host to end the session. Run the host again for a fresh invitation when changing settings or reconnecting.
+5. Check the Android streaming status for the actual FPS. Tap **Stop camera**, leave the Android app, or press **Enter** on the host to end the session. Run the host again for a fresh invitation when changing settings or reconnecting.
 
 The Windows source offers all nine output modes to applications, with 720p/30 as the default. An application can choose its own resolution and FPS. The source fits the phone image into that resolution with neutral borders when the aspect ratio differs. Choosing a higher output FPS repeats input frames when necessary. On Ubuntu, the V4L2 device uses the phone’s negotiated resolution and FPS for the session. Close camera clients before changing modes.
 
-To remove the Windows component, stop the host and run `DroidWebcam.exe uninstall-source` from elevated PowerShell. If Frame Server retains the DLL, reboot and repeat the command. The virtual device uses current-user session lifetime and is removed when the host shuts it down. [MFCreateVirtualCamera](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera), [IMFVirtualCamera::Shutdown](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-imfvirtualcamera-shutdown).
+To remove the Windows component, stop the host and run `DroidWebcam-v0.3.0.exe uninstall-source` from elevated PowerShell. If Frame Server retains the DLL, reboot and repeat the command. The virtual device uses current-user session lifetime and is removed when the host shuts it down. [MFCreateVirtualCamera](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera), [IMFVirtualCamera::Shutdown](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-imfvirtualcamera-shutdown).
 
 When upgrading from the original build, remove the old Windows source first and install the new one. The host verifies that the installed DLL matches its embedded version before starting. Update the Android APK and host together to use the new controls.
+
+### Updates
+
+The **Updates** section in Android **Settings** shows the installed version and lets you check for a new preview or download and install it. Android requests permission to install from this source, then asks you to confirm installation. On the desktop, run the host with `updates` for the installed version, `updates check` to check GitHub, or `updates install` to install a verified download. Stop the active host before installing.
+
+Startup checks are on by default and run in the background. Turn them off using **Check for updates on startup** on Android or `updates startup off` on the desktop. You can still check manually. Windows installs the new versioned EXE alongside the current one. Start the new EXE on your next launch and refresh the registered source if you use the virtual camera. Ubuntu replaces the current executable in its existing location.
+
+On Android, uncheck **Show splash screen on launch** in **Settings** to go straight to the pairing screen. Android still controls its system launch screen.
 
 ## Checks
 
@@ -107,6 +121,7 @@ When upgrading from the original build, remove the old Windows source first and 
 cargo test --locked --workspace
 cargo build --locked --release
 python3 android/tests/loopback.py target/release/droid-webcam
+python3 tests/single-instance.py target/release/droid-webcam
 ```
 
 The tests cover mode negotiation, front/rear selection, quality bounds, pinned TLS, invalid credentials, invitation reuse, malformed settings, oversized or truncated records, JPEG resolution validation, stop, disconnect, stale frames, NV12 resizing, and Linux UAPI layouts. The Java loopback uses the app’s transport in all nine modes, including JPEGs above the original 256 KiB limit, and checks compatibility with the original protocol. Loopback tests need permission to open TCP sockets on `127.0.0.1`.
@@ -123,7 +138,7 @@ droid-webcam send-test 300 --mode 1280x720@30 --quality 80
 After explicitly installing or creating the virtual device, use the synthetic source first.
 
 ```powershell
-.\DroidWebcam.exe test-pattern --mode 1280x720@30
+.\DroidWebcam-v0.3.0.exe test-pattern --mode 1280x720@30
 ```
 
 ```sh

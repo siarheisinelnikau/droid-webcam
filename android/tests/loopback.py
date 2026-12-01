@@ -16,6 +16,8 @@ def main():
         return str(java_bin / command) if java_bin is not None else command
 
     with tempfile.TemporaryDirectory() as classes:
+        receiver_env = dict(os.environ, DROID_WEBCAM_CONFIG_DIR=classes)
+        subprocess.run([host, "updates", "startup", "off"], env=receiver_env, check=True, stdout=subprocess.DEVNULL)
         subprocess.run(
             [java("javac"), "--release", "8", "-Xlint:-options", "-d", classes,
              android / "src/com/droidwebcam/Connection.java",
@@ -29,7 +31,7 @@ def main():
         for case in cases:
             with subprocess.Popen(
                 [host, "serve", "127.0.0.1:0"],
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=receiver_env,
             ) as receiver:
                 try:
                     receiver.stdout.readline()

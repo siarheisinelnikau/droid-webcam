@@ -16,11 +16,17 @@ fi
 notes="docs/releases/$RELEASE_TAG.md"
 test -f "$notes"
 files=(
+    "DroidWebcam-v$RELEASE_VERSION.exe"
     "DroidWebcam-$RELEASE_VERSION-windows-x86_64.zip"
+    "droid-webcam-v$RELEASE_VERSION-linux-x86_64"
     "DroidWebcam-$RELEASE_VERSION-ubuntu-x86_64.tar.gz"
     "DroidWebcam-$RELEASE_VERSION-android.apk"
 )
-for file in "${files[@]}"; do test -s "release/$file"; done
+assets=()
+for file in "${files[@]}"; do
+    test -s "release/$file"
+    assets+=("release/$file")
+done
 (cd release && sha256sum "${files[@]}" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
 
 if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
@@ -42,6 +48,6 @@ else
     gh release create "$RELEASE_TAG" --repo "$GH_REPO" --verify-tag --draft --prerelease --title "$title" --notes-file "$notes"
 fi
 # Keep a retryable draft until all downloads and their checksums have been attached.
-gh release upload "$RELEASE_TAG" --repo "$GH_REPO" --clobber release/*
+gh release upload "$RELEASE_TAG" --repo "$GH_REPO" --clobber "${assets[@]}" release/SHA256SUMS.txt
 gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --draft=false --prerelease --title "$title" --notes-file "$notes"
 printf 'Published [%s](https://github.com/%s/releases/tag/%s) from `%s`.\n' "$RELEASE_TAG" "$GH_REPO" "$RELEASE_TAG" "$RELEASE_COMMIT" >> "$GITHUB_STEP_SUMMARY"
