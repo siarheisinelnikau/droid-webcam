@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Droid Webcam</string>
-    <string name="splash_phone_to_computer">Your phone is your webcam</string>
     <string name="skip_startup_animation">Skip startup animation</string>
+    <string name="theme_heading">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_next_launch">The theme will change the next time you open the app.</string>
 </resources>

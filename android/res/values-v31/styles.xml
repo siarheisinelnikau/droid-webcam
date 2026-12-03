@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.DroidWebcam" parent="Theme.DroidWebcam.Base">
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:windowSplashScreenBackground">@color/background</item>
+        <item name="android:windowSplashScreenBackground">@color/system_splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/brand_mark</item>
     </style>
 </resources>

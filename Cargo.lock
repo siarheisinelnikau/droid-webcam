@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "droid-camera-source"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "windows",
  "windows-core",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "droid-webcam"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "droid-camera-source",
  "embed-resource",

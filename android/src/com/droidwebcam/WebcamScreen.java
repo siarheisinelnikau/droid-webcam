@@ -143,6 +143,7 @@ final class WebcamScreen {
         root.setBackgroundColor(color(R.color.background));
         root.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         root.setFocusableInTouchMode(true);
+        root.setDefaultFocusHighlightEnabled(false);
         root.addView(content);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             content.setPadding(margin + insets.getSystemWindowInsetLeft(),

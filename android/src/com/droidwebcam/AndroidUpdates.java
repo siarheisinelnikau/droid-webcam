@@ -10,13 +10,17 @@ import android.content.res.ColorStateList;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -25,6 +29,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 final class AndroidUpdates {
     private static final String STARTUP = "startup_check";
@@ -32,6 +37,7 @@ final class AndroidUpdates {
     private final Button entry;
     private final SharedPreferences preferences;
     private final PackageInfo installed;
+    private final Consumer<AppAppearance> onThemeSelected;
     private UpdateRelease available;
     private TextView statusView;
     private Button checkButton;
@@ -39,9 +45,10 @@ final class AndroidUpdates {
     private String status = "";
     private boolean busy;
 
-    AndroidUpdates(Activity activity, Button entry) {
+    AndroidUpdates(Activity activity, Button entry, Consumer<AppAppearance> onThemeSelected) {
         this.activity = activity;
         this.entry = entry;
+        this.onThemeSelected = onThemeSelected;
         preferences = activity.getSharedPreferences("updates", Activity.MODE_PRIVATE);
         try {
             installed = activity.getPackageManager().getPackageInfo(
@@ -60,6 +67,30 @@ final class AndroidUpdates {
         content.setOrientation(LinearLayout.VERTICAL);
         int padding = Math.round(24 * activity.getResources().getDisplayMetrics().density);
         content.setPadding(padding, padding / 2, padding, padding / 2);
+        LinearLayout themeRow = new LinearLayout(activity);
+        themeRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView themeLabel = section(activity.getText(R.string.theme_heading), 0);
+        LinearLayout.LayoutParams labelSize = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        labelSize.setMarginEnd(padding / 2);
+        themeRow.addView(themeLabel, labelSize);
+        RadioGroup themes = new RadioGroup(activity);
+        themes.setOrientation(RadioGroup.HORIZONTAL);
+        AppAppearance saved = AppAppearance.saved(activity);
+        for (AppAppearance theme : AppAppearance.values()) {
+            RadioButton option = new RadioButton(activity);
+            option.setId(View.generateViewId());
+            option.setText(theme.label);
+            option.setMinHeight(padding * 2);
+            themes.addView(option, new RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (theme == saved) themes.check(option.getId());
+            option.setOnClickListener(view -> {
+                if (theme != AppAppearance.saved(activity)) onThemeSelected.accept(theme);
+            });
+        }
+        themeRow.addView(themes, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        content.addView(themeRow);
+
         CheckBox splash = new CheckBox(activity);
         splash.setText("Show splash screen on launch");
         splash.setTextColor(activity.getColor(R.color.text));
@@ -68,14 +99,7 @@ final class AndroidUpdates {
         splash.setOnCheckedChangeListener((view, enabled) -> LaunchSplash.setEnabled(activity, enabled));
         content.addView(splash);
 
-        TextView updates = new TextView(activity);
-        updates.setText("Updates");
-        updates.setTextColor(activity.getColor(R.color.text));
-        updates.setTextSize(18);
-        updates.setTypeface(null, android.graphics.Typeface.BOLD);
-        updates.setAccessibilityHeading(true);
-        updates.setPadding(0, padding / 2, 0, padding / 6);
-        content.addView(updates);
+        content.addView(section("Updates", padding));
         TextView version = new TextView(activity);
         version.setText("Installed version " + installed.versionName + "  ·  Preview");
         version.setTextColor(activity.getColor(R.color.text_muted));
@@ -86,17 +110,28 @@ final class AndroidUpdates {
         startup.setMinHeight(padding * 2);
         startup.setChecked(preferences.getBoolean(STARTUP, true));
         startup.setOnCheckedChangeListener((view, enabled) -> preferences.edit().putBoolean(STARTUP, enabled).apply());
-        content.addView(startup);
-        statusView = new TextView(activity);
-        statusView.setTextColor(activity.getColor(R.color.text_muted));
-        statusView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        content.addView(statusView);
         checkButton = new Button(activity);
         checkButton.setAllCaps(false);
         checkButton.setText("Check for updates");
         checkButton.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(R.color.icon_background)));
         checkButton.setOnClickListener(view -> check(true));
-        content.addView(checkButton);
+        if (activity.getResources().getConfiguration().screenWidthDp >= 600) {
+            LinearLayout updateControls = new LinearLayout(activity);
+            updateControls.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams startupSize = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            startupSize.setMarginEnd(padding / 2);
+            updateControls.addView(startup, startupSize);
+            updateControls.addView(checkButton);
+            content.addView(updateControls);
+        } else {
+            content.addView(startup);
+            content.addView(checkButton);
+        }
+        statusView = new TextView(activity);
+        statusView.setTextColor(activity.getColor(R.color.text_muted));
+        statusView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(statusView);
         installButton = new Button(activity);
         installButton.setAllCaps(false);
         installButton.setText("Download and install");
@@ -121,6 +156,17 @@ final class AndroidUpdates {
         dialog.getWindow().setBackgroundDrawable(panel);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setAllCaps(false);
         return dialog;
+    }
+
+    private TextView section(CharSequence text, int padding) {
+        TextView heading = new TextView(activity);
+        heading.setText(text);
+        heading.setTextColor(activity.getColor(R.color.text));
+        heading.setTextSize(18);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setAccessibilityHeading(true);
+        heading.setPadding(0, padding / 2, 0, padding / 6);
+        return heading;
     }
 
     private void check(boolean manual) {

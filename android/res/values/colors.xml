@@ -10,4 +10,7 @@
     <color name="accent_ink">#122940</color>
     <color name="error">#FFC4AF</color>
     <color name="icon_background">#1B304A</color>
+    <color name="splash_glow">#263C55</color>
+    <color name="splash_midtone">#17283B</color>
+    <color name="system_splash_background">#101923</color>
 </resources>
