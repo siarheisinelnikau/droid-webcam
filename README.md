@@ -126,9 +126,10 @@ cargo test --locked --workspace
 cargo build --locked --release
 python3 android/tests/loopback.py target/release/droid-webcam
 python3 tests/single-instance.py target/release/droid-webcam
+python3 android/tests/splash.py
 ```
 
-The tests cover mode negotiation, front/rear selection, quality bounds, pinned TLS, invalid credentials, invitation reuse, malformed settings, oversized or truncated records, JPEG resolution validation, stop, disconnect, stale frames, NV12 resizing, and Linux UAPI layouts. The Java loopback uses the app’s transport in all nine modes, including JPEGs above the original 256 KiB limit, and checks compatibility with the original protocol. Loopback tests need permission to open TCP sockets on `127.0.0.1`.
+The tests cover mode negotiation, front/rear selection, quality bounds, pinned TLS, invalid credentials, invitation reuse, malformed settings, oversized or truncated records, JPEG resolution validation, stop, disconnect, stale frames, NV12 resizing, and Linux UAPI layouts. The Java loopback uses the app’s transport in all nine modes, including JPEGs above the original 256 KiB limit, and checks compatibility with the original protocol. Loopback tests need permission to open TCP sockets on `127.0.0.1`. The splash check runs the Android startup animation's timing on the JVM: the app stays hidden until the iris opens, a stalled frame pauses the animation instead of skipping a stage, a slow device still finishes in time, and a tap runs the ending.
 
 For a manual test, run a receiver without `--camera` and connect a synthetic sender in a second terminal. Paste the receiver’s invitation into the sender.
 

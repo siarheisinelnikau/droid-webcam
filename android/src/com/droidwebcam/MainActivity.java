@@ -1,7 +1,6 @@
 package com.droidwebcam;
 
 import android.Manifest;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -65,7 +64,7 @@ public final class MainActivity extends Activity {
         boolean visibleLaunch = firstActivityInProcess || state == null
                 || Boolean.TRUE.equals(getLastNonConfigurationInstance());
         firstActivityInProcess = false;
-        if (visibleLaunch && LaunchSplash.enabled(this) && ValueAnimator.areAnimatorsEnabled()) {
+        if (visibleLaunch && LaunchSplash.shouldShow(this)) {
             splash = new LaunchSplash(this, surface, screen.root, () -> splash = null);
         }
         setContentView(surface);
@@ -226,14 +225,14 @@ public final class MainActivity extends Activity {
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_SPACE:
-                    splash.dismiss();
+                    splash.skip();
                     return true;
                 case KeyEvent.KEYCODE_TAB:
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                 case KeyEvent.KEYCODE_DPAD_UP:
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    splash.dismiss();
+                    splash.skip();
                     break;
                 default:
                     break;
@@ -245,8 +244,8 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
-            skippingSplashGesture = splash != null;
-            if (skippingSplashGesture) splash.dismiss();
+            // The first tap runs the ending; a tap while the app already shows through goes to the app.
+            skippingSplashGesture = splash != null && splash.skip();
         }
         if (skippingSplashGesture) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {

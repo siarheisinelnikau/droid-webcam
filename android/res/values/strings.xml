@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Droid Webcam</string>
     <string name="skip_startup_animation">Skip startup animation</string>
+    <string name="splash_caption">Phone camera over Wi-Fi</string>
     <string name="theme_heading">Theme</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
